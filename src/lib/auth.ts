@@ -2,8 +2,16 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { prisma } from "./db";
+import { isWeakSecret } from "./security";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-secret";
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && !isWeakSecret(secret)) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("JWT_SECRET not configured");
+  }
+  return secret || "dev-secret";
+}
 
 export interface SessionUser {
   id: string;
@@ -23,12 +31,12 @@ export async function verifyPassword(password: string, hash: string) {
 }
 
 export function signToken(payload: SessionUser): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
 }
 
 export function verifyToken(token: string): SessionUser | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as SessionUser;
+    return jwt.verify(token, getJwtSecret()) as SessionUser;
   } catch {
     return null;
   }

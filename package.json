@@ -16,6 +16,9 @@
     "verify": "tsx scripts/verify-flow.ts",
     "test:dry-run": "tsx scripts/dry-run.ts",
     "test:all": "npm run test:dry-run && npm run verify",
+    "security:audit": "tsx scripts/security-audit.ts",
+    "keys:init": "bash scripts/usb-keys-init.sh",
+    "keys:backup": "bash scripts/usb-keys-backup.sh",
     "cron": "tsx scripts/cron-worker.ts",
     "middleware": "node middleware-example/server.js",
     "postinstall": "prisma generate"

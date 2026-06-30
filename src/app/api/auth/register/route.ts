@@ -4,6 +4,13 @@ import { hashPassword, signToken, sessionCookieOptions } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_OPEN_REGISTRATION === "false"
+  ) {
+    return NextResponse.json({ error: "Registration is disabled" }, { status: 403 });
+  }
+
   const { email, password, name, organizationName } = await req.json();
 
   if (!email || !password || !name || !organizationName) {

@@ -68,6 +68,28 @@ export async function runCronJob(jobId: string) {
   }
 }
 
+export async function runAllCronJobsForOrg(organizationId: string) {
+  const jobs = await prisma.cronJob.findMany({ where: { status: "active", organizationId } });
+  const results = [];
+  for (const job of jobs) {
+    const result = await runCronJob(job.id);
+    results.push({ jobId: job.id, name: job.name, ...result });
+  }
+  return results;
+}
+
+export async function runDueCronJobsForOrg(organizationId: string) {
+  const jobs = await prisma.cronJob.findMany({ where: { status: "active", organizationId } });
+  const results = [];
+  for (const job of jobs) {
+    if (isJobDue(job.schedule, job.lastRunAt)) {
+      const result = await runCronJob(job.id);
+      results.push({ jobId: job.id, name: job.name, ...result });
+    }
+  }
+  return results;
+}
+
 export async function runDueCronJobs() {
   const jobs = await prisma.cronJob.findMany({ where: { status: "active" } });
   const results = [];

@@ -27,11 +27,37 @@ export function clientIp(req: Request): string {
   return req.headers.get("x-real-ip") || "unknown";
 }
 
+const WEAK_SECRETS = new Set([
+  "",
+  "dev-secret",
+  "change-me-in-production",
+  "change-me-in-production-min-32-chars",
+  "spotship-dev-secret-change-in-production",
+]);
+
+export function isWeakSecret(value: string | undefined): boolean {
+  if (!value) return true;
+  if (value.length < 32) return true;
+  if (WEAK_SECRETS.has(value)) return true;
+  if (/^(change|dev|test|demo|secret)/i.test(value)) return true;
+  return false;
+}
+
 export function assertJwtSecret(): void {
   const secret = process.env.JWT_SECRET || "";
-  if (process.env.NODE_ENV === "production" && secret.length < 32) {
-    console.warn(
-      "[security] JWT_SECRET is missing or too short (<32 chars). Set a strong random value before going live."
+  if (process.env.NODE_ENV === "production" && isWeakSecret(secret)) {
+    throw new Error(
+      "[security] JWT_SECRET is missing or too weak. Set a 32+ char random value (USB: ~/.spotship/keys/jwt.secret)."
     );
+  }
+  if (process.env.NODE_ENV !== "production" && isWeakSecret(secret)) {
+    console.warn("[security] Using weak JWT_SECRET — OK for dev only.");
+  }
+}
+
+export function assertCronSecret(): void {
+  const secret = process.env.CRON_SECRET || "";
+  if (process.env.NODE_ENV === "production" && isWeakSecret(secret)) {
+    console.warn("[security] CRON_SECRET not set — internal cron worker should use a shared secret.");
   }
 }

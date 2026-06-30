@@ -14,7 +14,10 @@ export async function GET() {
       prisma.apiIntegration.findMany({ where: { organizationId: session.organizationId } }),
       prisma.website.findMany({ where: { organizationId: session.organizationId }, include: { pages: true } }),
       prisma.survey.findMany({ where: { organizationId: session.organizationId }, include: { questions: true } }),
-      prisma.accountFolder.findMany({ include: { _count: { select: { organizations: true } } } }),
+      prisma.accountFolder.findMany({
+        where: { organizations: { some: { id: session.organizationId } } },
+        include: { _count: { select: { organizations: true } } },
+      }),
     ]);
 
     return jsonOk({

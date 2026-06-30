@@ -5,6 +5,11 @@ import { verifyApiKey } from "@/lib/api-keys";
 import { buildResourceRegistry, pickFields, type ApiContext } from "@/lib/api-v1";
 import { emitEvent } from "@/lib/event-bus";
 import { triggerWorkflows } from "@/lib/automations";
+import {
+  assertCalendarInOrg,
+  assertContactInOrg,
+  assertStageInOrg,
+} from "@/lib/org-scope";
 
 const registry = buildResourceRegistry(prisma);
 
@@ -79,6 +84,16 @@ async function getResource(resource: string, id: string, ctx: ApiContext) {
     if (record[config.orgField] !== ctx.organizationId) return null;
   }
 
+  if (resource === "opportunities") {
+    const opp = item as { contact?: { organizationId?: string } };
+    if (opp.contact?.organizationId !== ctx.organizationId) return null;
+  }
+
+  if (resource === "appointments") {
+    const appt = item as { calendar?: { organizationId?: string } };
+    if (appt.calendar?.organizationId !== ctx.organizationId) return null;
+  }
+
   return item;
 }
 
@@ -88,6 +103,22 @@ async function createResource(resource: string, body: Record<string, unknown>, c
 
   const data = pickFields(body, config.createFields);
   if (config.orgField) data[config.orgField] = ctx.organizationId;
+
+  if (resource === "opportunities") {
+    const contact = await assertContactInOrg(data.contactId as string, ctx.organizationId);
+    if (!contact) return null;
+    const stage = await assertStageInOrg(data.stageId as string, ctx.organizationId);
+    if (!stage) return null;
+  }
+
+  if (resource === "appointments") {
+    const calendar = await assertCalendarInOrg(data.calendarId as string, ctx.organizationId);
+    if (!calendar) return null;
+    if (data.contactId) {
+      const contact = await assertContactInOrg(data.contactId as string, ctx.organizationId);
+      if (!contact) return null;
+    }
+  }
 
   if (data.tags && typeof data.tags !== "string") data.tags = JSON.stringify(data.tags);
   if (data.events && typeof data.events !== "string") data.events = JSON.stringify(data.events);

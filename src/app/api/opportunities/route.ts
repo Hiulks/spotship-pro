@@ -1,7 +1,12 @@
 import { NextRequest } from "next/server";
-import { withAuth, jsonOk } from "@/lib/api";
+import { withAuth, jsonOk, jsonError } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { triggerWorkflows } from "@/lib/automations";
+import {
+  assertContactInOrg,
+  assertOpportunityInOrg,
+  assertStageInOrg,
+} from "@/lib/org-scope";
 
 export async function GET() {
   return withAuth(async (session) => {
@@ -15,8 +20,18 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  return withAuth(async () => {
+  return withAuth(async (session) => {
     const body = await req.json();
+    if (!body.contactId || !body.stageId || !body.title) {
+      return jsonError("contactId, stageId, and title required");
+    }
+
+    const contact = await assertContactInOrg(body.contactId, session.organizationId);
+    if (!contact) return jsonError("Contact not found", 404);
+
+    const stage = await assertStageInOrg(body.stageId, session.organizationId);
+    if (!stage) return jsonError("Stage not found", 404);
+
     const opportunity = await prisma.opportunity.create({
       data: {
         contactId: body.contactId,
@@ -33,6 +48,16 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   return withAuth(async (session) => {
     const body = await req.json();
+    if (!body.id) return jsonError("id required");
+
+    const existing = await assertOpportunityInOrg(body.id, session.organizationId);
+    if (!existing) return jsonError("Opportunity not found", 404);
+
+    if (body.stageId) {
+      const stage = await assertStageInOrg(body.stageId, session.organizationId);
+      if (!stage) return jsonError("Stage not found", 404);
+    }
+
     const opportunity = await prisma.opportunity.update({
       where: { id: body.id },
       data: { stageId: body.stageId, status: body.status, value: body.value, title: body.title },

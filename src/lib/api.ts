@@ -1,13 +1,35 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { canManageApiKeys, canManageWhiteLabel, isOwner } from "@/lib/rbac";
 
-export async function withAuth(
-  handler: (session: NonNullable<Awaited<ReturnType<typeof getSession>>>) => Promise<NextResponse>
-) {
+type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+
+export async function withAuth(handler: (session: Session) => Promise<NextResponse>) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  return handler(session);
+}
+
+export async function withOwner(handler: (session: Session) => Promise<NextResponse>) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isOwner(session)) return NextResponse.json({ error: "Forbidden — owner role required" }, { status: 403 });
+  return handler(session);
+}
+
+export async function withApiKeyManager(handler: (session: Session) => Promise<NextResponse>) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!canManageApiKeys(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  return handler(session);
+}
+
+export async function withWhiteLabelManager(handler: (session: Session) => Promise<NextResponse>) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!canManageWhiteLabel(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   return handler(session);
 }
 

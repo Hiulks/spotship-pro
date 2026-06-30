@@ -1,7 +1,10 @@
 import { PrismaClient } from "@prisma/client";
-import { assertJwtSecret } from "./security";
+import { hydrateSecretsFromKeysDir } from "./keys";
+import { assertCronSecret, assertJwtSecret } from "./security";
 
+hydrateSecretsFromKeysDir();
 assertJwtSecret();
+assertCronSecret();
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
