@@ -1,8 +1,6 @@
 import { NextRequest } from "next/server";
 import { withAuth, jsonOk } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { slugify } from "@/lib/utils";
-
 export async function GET() {
   return withAuth(async (session) => {
     const pipelines = await prisma.pipeline.findMany({

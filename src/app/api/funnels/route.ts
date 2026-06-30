@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { withAuth, jsonOk, jsonError } from "@/lib/api";
+import { withAuth, jsonOk } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 

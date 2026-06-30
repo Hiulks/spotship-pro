@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  return withAuth(async (session) => {
+  return withAuth(async () => {
     const body = await req.json();
     const opportunity = await prisma.opportunity.create({
       data: {

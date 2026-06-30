@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { hashPassword, signToken } from "@/lib/auth";
+import { hashPassword, signToken, sessionCookieOptions } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
@@ -60,13 +60,7 @@ export async function POST(req: NextRequest) {
     organization: membership.organization,
   });
 
-  response.cookies.set("spotship_session", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 7,
-    path: "/",
-  });
+  response.cookies.set("spotship_session", token, sessionCookieOptions());
 
   return response;
 }

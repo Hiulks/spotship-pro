@@ -34,6 +34,20 @@ export function verifyToken(token: string): SessionUser | null {
   }
 }
 
+export function sessionCookieOptions() {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
+  const secure =
+    process.env.COOKIE_SECURE === "true" ||
+    (process.env.COOKIE_SECURE !== "false" && appUrl.startsWith("https://"));
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: "lax" as const,
+    maxAge: 60 * 60 * 24 * 7,
+    path: "/",
+  };
+}
+
 export async function getSession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get("spotship_session")?.value;

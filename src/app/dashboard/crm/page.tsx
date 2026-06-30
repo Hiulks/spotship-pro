@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { PageHeader, Card, Button, EmptyState } from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface Stage {
   id: string;
@@ -25,78 +30,83 @@ interface Opportunity {
 }
 
 export default function CrmPage() {
-  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const qc = useQueryClient();
 
-  async function load() {
-    const [p, o] = await Promise.all([
-      fetch("/api/pipelines").then((r) => r.json()),
-      fetch("/api/opportunities").then((r) => r.json()),
-    ]);
-    setPipelines(p);
-    setOpportunities(o);
-  }
+  const { data: pipelines = [], isLoading: loadingP } = useQuery<Pipeline[]>({
+    queryKey: ["pipelines"],
+    queryFn: () => fetch("/api/pipelines").then((r) => r.json()),
+  });
 
-  useEffect(() => { load(); }, []);
+  const { data: opportunities = [], isLoading: loadingO } = useQuery<Opportunity[]>({
+    queryKey: ["opportunities"],
+    queryFn: () => fetch("/api/opportunities").then((r) => r.json()),
+  });
+
+  const moveMutation = useMutation({
+    mutationFn: ({ id, stageId }: { id: string; stageId: string }) =>
+      fetch("/api/opportunities", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, stageId }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["opportunities"] });
+      toast.success("Deal moved");
+    },
+  });
+
+  const pipeline = pipelines[0];
+  const isLoading = loadingP || loadingO;
 
   async function createPipeline() {
     const name = prompt("Pipeline name:");
     if (!name) return;
     await fetch("/api/pipelines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
-    load();
+    qc.invalidateQueries({ queryKey: ["pipelines"] });
+    toast.success("Pipeline created");
   }
 
-  async function moveOpportunity(id: string, stageId: string) {
-    await fetch("/api/opportunities", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, stageId }),
-    });
-    load();
-  }
-
-  const pipeline = pipelines[0];
+  if (isLoading) return <Skeleton className="h-96 w-full rounded-xl" />;
 
   return (
-    <div>
-      <PageHeader title="CRM Pipeline" description="Manage opportunity stages and deal flow" action={<Button onClick={createPipeline}>New Pipeline</Button>} />
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <PageHeader title="CRM Pipeline" description="Drag-free kanban — move deals between stages" action={<Button onClick={createPipeline}>New Pipeline</Button>} />
+
       {!pipeline ? (
         <EmptyState title="No pipeline" description="Create a pipeline with default stages" />
       ) : (
-        <div className="overflow-x-auto">
-          <div className="flex gap-4 min-w-max pb-4">
-            {pipeline.stages.map((stage) => (
-              <div key={stage.id} className="w-72 shrink-0">
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full" style={{ backgroundColor: stage.color }} />
-                  <h3 className="font-medium text-white">{stage.name}</h3>
-                  <span className="text-xs text-slate-500">({stage._count.opportunities})</span>
-                </div>
-                <div className="space-y-2">
-                  {opportunities
-                    .filter((o) => o.stageId === stage.id)
-                    .map((o) => (
-                      <Card key={o.id} className="p-3">
-                        <div className="font-medium text-white text-sm">{o.title}</div>
-                        <div className="text-xs text-slate-500">{o.contact.email}</div>
-                        <div className="mt-1 text-sm text-green-400">${o.value.toLocaleString()}</div>
-                        <select
-                          className="mt-2 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300"
-                          value={o.stageId}
-                          onChange={(e) => moveOpportunity(o.id, e.target.value)}
-                        >
-                          {pipeline.stages.map((s) => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
-                          ))}
-                        </select>
-                      </Card>
-                    ))}
-                </div>
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {pipeline.stages.map((stage) => (
+            <div key={stage.id} className="w-80 shrink-0">
+              <div className="mb-3 flex items-center gap-2 px-1">
+                <div className="h-2.5 w-2.5 rounded-full ring-2 ring-offset-2 ring-offset-background" style={{ backgroundColor: stage.color, boxShadow: `0 0 8px ${stage.color}40` }} />
+                <h3 className="font-semibold">{stage.name}</h3>
+                <Badge variant="secondary" className="ml-auto">{stage._count.opportunities}</Badge>
               </div>
-            ))}
-          </div>
+              <div className="space-y-2 min-h-[200px] rounded-xl border border-dashed border-border/50 bg-card/30 p-2">
+                {opportunities
+                  .filter((o) => o.stageId === stage.id)
+                  .map((o) => (
+                    <Card key={o.id} className="!p-4 cursor-default">
+                      <div className="font-medium text-sm">{o.title}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">{o.contact.email}</div>
+                      <div className="mt-2 text-sm font-semibold text-green-400">{formatCurrency(o.value)}</div>
+                      <select
+                        className="mt-3 w-full rounded-lg border border-border bg-background/50 px-2 py-1.5 text-xs"
+                        value={o.stageId}
+                        onChange={(e) => moveMutation.mutate({ id: o.id, stageId: e.target.value })}
+                      >
+                        {pipeline.stages.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                    </Card>
+                  ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

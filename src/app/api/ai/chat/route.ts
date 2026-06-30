@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/db";
 import { processAiMessage } from "@/lib/ai";
 import { jsonOk, jsonError } from "@/lib/api";
 

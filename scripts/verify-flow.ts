@@ -70,10 +70,7 @@ async function main() {
 
   // 4. Email/SMS sent
   console.log("\n4. Email & SMS");
-  const msgRes = await fetch(`${BASE}/api/v1/message-logs`, { headers }).catch(() => null);
-  // message-logs may not exist - check automation logs instead
   const emailLogs = trouble.logs?.filter((l: { source: string }) => l.source.includes("email") || l.message.includes("Email")) || [];
-  const smsLogs = trouble.logs?.filter((l: { source: string }) => l.source.includes("sms") || l.message.includes("SMS")) || [];
   if (emailLogs.length > 0 || trouble.logs?.length > 0) pass("Automation logs present", `${trouble.logs?.length} logs`);
   else fail("Automation logs");
 

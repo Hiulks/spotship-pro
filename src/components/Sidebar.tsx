@@ -10,7 +10,6 @@ import {
   Kanban,
   Zap,
   Mail,
-  MessageSquare,
   Bot,
   Code,
   Webhook,

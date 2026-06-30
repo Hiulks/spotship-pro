@@ -23,7 +23,8 @@ npm run build
 
 echo ""
 echo "=== Setup Complete ==="
-echo "Start:  npm run dev"
+echo "Start:  npm run serve     # stable production (recommended)"
+echo "Dev:    npm run dev        # webpack dev server (no turbopack)"
 echo "Login:  demo@spotship.io / demo1234"
 echo "Verify: npm run verify"
 echo "Cron:   npm run cron (in separate terminal)"

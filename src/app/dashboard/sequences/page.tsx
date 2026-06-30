@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { PageHeader, Card, Button, Badge, EmptyState } from "@/components/ui";
 
-function ResourceList({ title, description, type, items, onCreate }: {
+function ResourceList(props: {
   title: string;
   description: string;
   type: string;
   items: Array<{ id: string; name: string; status?: string; steps?: unknown[] }>;
   onCreate: () => void;
 }) {
+  const { title, description, items, onCreate } = props;
   return (
     <div className="mb-10">
       <div className="mb-4 flex items-center justify-between">
